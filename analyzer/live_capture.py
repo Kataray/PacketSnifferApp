@@ -25,6 +25,7 @@ def packet_callback(raw_packet):
         with _dropped_lock:
             _dropped_packets += 1
 
+# NOTE: I replaced by an add in gui/capture_controls.py, is this ok to delete? I dont think we need this anymore but you can double check
 # def add_to_packet_table():
 #     while not _stop_event.is_set():
 #         try:
@@ -46,6 +47,8 @@ def get_wifi_interface():
         for iface in conf.ifaces.values():
             info = (iface.description or "").lower()
             name = (iface.name or "").lower()
+            if "virtual" in info:
+                continue
             if "wi-fi" in info or "wi-fi" in name or "wireless" in info or "wlan" in name:
                 wifi_iface = iface.name
                 break
@@ -58,11 +61,8 @@ def get_wifi_interface():
                 break
 
     if sys == "darwin":
-        for iface in conf.ifaces.values():
-            name = (iface.name or "").lower()
-            if "en" in name:
-                wifi_iface = iface.name
-                break
+        # mac uses usually en0 = wifi
+        wifi_iface = conf.iface.name
 
     return wifi_iface
 
