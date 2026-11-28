@@ -1,5 +1,5 @@
 # Katarina Mantay -- 11/20/2026
-from scapy.all import IP, TCP, UDP, ICMP
+from scapy.all import IP, IPv6, TCP, UDP, ICMP
 
 # holds info about one packet
 # holds : time it was captured, src/dest ips + ports, protocol (TCP/UDP/ICMP/Other), size of packet, summary from scapy, OG packet
@@ -32,6 +32,9 @@ def packet_to_record(packet):
     if packet.haslayer(IP):
         src_ip = packet[IP].src
         dest_ip = packet[IP].dst
+    elif packet.haslayer(IPv6):
+        src_ip = packet[IPv6].src
+        dest_ip = packet[IPv6].dst
 
     # checks packet protocol (icmp doesnt use ports)
     if packet.haslayer(TCP):
