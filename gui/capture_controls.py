@@ -22,7 +22,11 @@ def start_capture_clicked(window, start_button, stop_button):
 
 def add_queued_packets(window):
     while not PACKET_QUEUE.empty():
-        window.packet_table.add_raw_packet(PACKET_QUEUE.get())
+        # skip a packet that can't be added instead of crashing the app
+        try:
+            window.packet_table.add_raw_packet(PACKET_QUEUE.get())
+        except Exception as e:
+            print(f"skipped a packet: {e}")
 
 def stop_capture_clicked(window, start_button, stop_button):
     # stop moving packets into the table (if capture was started)
