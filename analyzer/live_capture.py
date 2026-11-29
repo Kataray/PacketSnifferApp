@@ -8,15 +8,15 @@ from scapy.all import AsyncSniffer, conf
 
 from analyzer.packet_table import PacketTable
 
-PACKET_QUEUE = queue.Queue(maxsize=17000)
+PACKET_QUEUE = queue.Queue(maxsize=20000)
 
 _sniffer = None
-_thread = None
 _stop_event = threading.Event()
 
 _dropped_packets = 0
 _dropped_lock = threading.Lock()
 
+# method: callback for scapy sniffer, adds packet to queue
 def packet_callback(raw_packet):
     global _dropped_packets
     try:
@@ -25,25 +25,13 @@ def packet_callback(raw_packet):
         with _dropped_lock:
             _dropped_packets += 1
 
-# NOTE: I replaced by an add in gui/capture_controls.py, is this ok to delete? I dont think we need this anymore but you can double check
-# def add_to_packet_table():
-#     while not _stop_event.is_set():
-#         try:
-#             raw_packet = PACKET_QUEUE.get(timeout=0.55)
-#         except queue.Empty:
-#             continue
-#         try:
-#             _packet_table.add_raw_packet(raw_packet)
-#         except Exception as e:
-#             print(f"live capture error: adding packet to table: {e}")
-#         finally:
-#             PACKET_QUEUE.task_done()
-
+# method: get the wifi interface name based on the OS (3 main OSes: windows, linux, mac)
 def get_wifi_interface():
     sys = platform.system().lower()
     wifi_iface = None
 
     if sys == "windows":
+        # windows has different names for its wifi interface -> check keywords
         for iface in conf.ifaces.values():
             info = (iface.description or "").lower()
             name = (iface.name or "").lower()
@@ -54,6 +42,7 @@ def get_wifi_interface():
                 break
 
     if sys == "linux":
+        # for linux, check if interface has a wireless directory
         for iface in conf.ifaces.values():
             name = (iface.name or "").lower()
             if os.path.exists(f"/sys/class/net/{name}/wireless"):
@@ -66,25 +55,23 @@ def get_wifi_interface():
 
     return wifi_iface
 
-
-
+# method: start live capture, uses scapy AsyncSniffer to capture packets on the wifi interface
 def start_live_capture():
     global _sniffer, _stop_event
 
+    # if capture is already running, return existing sniffer
     if _sniffer is not None:
-        print("capture is already running.")
         return _sniffer
 
+    # clear event to signal beginning of capture
     _stop_event.clear()
 
-    test = get_wifi_interface()
-    print(f"Starting live capture on interface: {test}")
-    _sniffer = AsyncSniffer(iface=test, prn=packet_callback, store=False)
+    _sniffer = AsyncSniffer(iface=get_wifi_interface(), prn=packet_callback, store=False)
     _sniffer.start()
 
     return 
 
-
+# method: stop live capture, stops the sniffer and clears the packet queue
 def stop_live_capture():
     global _sniffer
 
@@ -94,11 +81,10 @@ def stop_live_capture():
         if _sniffer.running:
             _sniffer.stop()
         _sniffer = None
-        print("capture is not running.")
     else:
-        print("capture is not running.") #todo: dialog box
+        pass 
 
-    # clear packet queue once capture stopped
+    # clear packet queue using loop
     while not PACKET_QUEUE.empty():
         try:
             PACKET_QUEUE.get_nowait()
@@ -108,6 +94,8 @@ def stop_live_capture():
 
     return
 
+# method: get the number of packets dropped during live capture
 def get_dropped_packet_count():
+    # _dropped_lock ensures thread safety when accessing variable
     with _dropped_lock:
         return _dropped_packets

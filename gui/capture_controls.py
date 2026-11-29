@@ -2,17 +2,20 @@
 
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import *
-from analyzer.live_capture import PACKET_QUEUE, start_live_capture, stop_live_capture
 
+from analyzer.live_capture import PACKET_QUEUE, start_live_capture, stop_live_capture, get_dropped_packet_count
+
+# method: begin live capture when button clicked on window
 def start_capture_clicked(window, start_button, stop_button):
-    # if start already clicked, do nothing
+    # if start already clicked: button will be disabled, nothing will happen
+
     try:
         start_live_capture()
     except Exception as e:
         QMessageBox.critical(window, "Error", f"Failed to start live capture: {str(e)}")
         return
 
-    # move packets from the queue into the table
+    # move packets from the queue into the table using a timer
     window.capture_timer = QTimer(window)
     window.capture_timer.timeout.connect(lambda: add_queued_packets(window))
     window.capture_timer.start(200)
@@ -20,21 +23,26 @@ def start_capture_clicked(window, start_button, stop_button):
     start_button.setEnabled(False)
     stop_button.setEnabled(True)
 
+
+# method: add packets from queue into table as they are captured
 def add_queued_packets(window):
     while not PACKET_QUEUE.empty():
         # skip a packet that can't be added instead of crashing the app
         try:
             window.packet_table.add_raw_packet(PACKET_QUEUE.get())
         except Exception as e:
-            print(f"skipped a packet: {e}")
+            QMessageBox.critical(window, "Error", f"Skipped a packet: {str(e)}")
 
+
+# method: stop live capture when button clicked on window
 def stop_capture_clicked(window, start_button, stop_button):
-    # stop moving packets into the table (if capture was started)
+    # stop moving packets into the table (if capture was running)
     if hasattr(window, "capture_timer"):
         window.capture_timer.stop()
 
     try:
         stop_live_capture()
+        QMessageBox.information(window, "Dropped packets", f"Number of dropped packets: {get_dropped_packet_count()}")
     except Exception as e:
         QMessageBox.critical(window, "Error", f"Failed to stop live capture: {str(e)}")
         return
