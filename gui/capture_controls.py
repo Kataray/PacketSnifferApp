@@ -42,7 +42,8 @@ def stop_capture_clicked(window, start_button, stop_button):
 
     try:
         stop_live_capture()
-        QMessageBox.information(window, "Dropped packets", f"Number of dropped packets: {get_dropped_packet_count()}")
+        if(get_dropped_packet_count() > 0):
+            QMessageBox.information(window, "Dropped packets", f"Number of dropped packets: {get_dropped_packet_count()}")
     except Exception as e:
         QMessageBox.critical(window, "Error", f"Failed to stop live capture: {str(e)}")
         return
