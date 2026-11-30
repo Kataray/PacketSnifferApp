@@ -1,5 +1,7 @@
 # Katarina Mantay -- 11/20/2026
 from scapy.all import IP, IPv6, TCP, UDP, ICMP
+from scapy.layers.inet6 import _ICMPv6, _IPv6ExtHdr
+from scapy.packet import NoPayload
 
 # holds info about one packet
 # holds : time it was captured, src/dest ips + ports, protocol (TCP/UDP/ICMP/Other), size of packet, summary from scapy, OG packet
@@ -28,24 +30,32 @@ def packet_to_record(packet):
     length = len(packet)
     info = packet.summary()
 
-    # checks for packet IP
-    if packet.haslayer(IP):
-        src_ip = packet[IP].src
-        dest_ip = packet[IP].dst
-    elif packet.haslayer(IPv6):
-        src_ip = packet[IPv6].src
-        dest_ip = packet[IPv6].dst
+        # Find the outer IP header after Ethernet or other link-layer headers.
+    network = packet
+    while not isinstance(network, (IP, IPv6, NoPayload)):
+        network = network.payload
 
-    # checks packet protocol (icmp doesnt use ports)
-    if packet.haslayer(TCP):
-        protocol = "TCP"
-        src_port = str(packet[TCP].sport)
-        dest_port = str(packet[TCP].dport)
-    elif packet.haslayer(UDP):
-        protocol = "UDP"
-        src_port = str(packet[UDP].sport)
-        dest_port = str(packet[UDP].dport)
-    elif packet.haslayer(ICMP):
+    if isinstance(network, (IP, IPv6)):
+        src_ip = network.src
+        dest_ip = network.dst
+
+    if isinstance(network, IPv6):
+        protocol = "IPv6"
+        transport = network.payload
+
+        # IPv6 may have extension headers before TCP, UDP, or ICMPv6.
+        while isinstance(transport, _IPv6ExtHdr):
+            transport = transport.payload
+    else:
+        transport = packet.getlayer(TCP) or packet.getlayer(UDP) or packet.getlayer(ICMP)
+
+    if isinstance(transport, (TCP, UDP)):
+        protocol = "TCP" if isinstance(transport, TCP) else "UDP"
+        src_port = str(transport.sport)
+        dest_port = str(transport.dport)
+    elif isinstance(transport, ICMP):
         protocol = "ICMP"
+    elif isinstance(transport, _ICMPv6):
+        protocol = "ICMPv6"
 
     return PacketRecord(timestamp, src_ip, dest_ip, src_port, dest_port, protocol, length, info, packet)
