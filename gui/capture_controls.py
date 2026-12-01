@@ -7,8 +7,17 @@ from analyzer.live_capture import PACKET_QUEUE, start_live_capture, stop_live_ca
 
 # method: begin live capture when button clicked on window
 def start_capture_clicked(window, start_button, stop_button):
-    # if start already clicked: button will be disabled, nothing will happen
 
+    # if table is filled from last capture, ask user if they want to export first (table will be cleared)
+    if window.packet_table.rowCount() > 0:
+        reply = QMessageBox.question(window, "Export packets?", "Do you want to export the captured packets before starting a new capture? (The table will be cleared)", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if reply == QMessageBox.StandardButton.Yes:
+            # do not restart capture, close dialog box and let user export first
+            return
+
+        # clear the table
+        window.packet_table.clear_table()
+            
     try:
         start_live_capture()
     except Exception as e:
@@ -22,6 +31,10 @@ def start_capture_clicked(window, start_button, stop_button):
 
     start_button.setEnabled(False)
     stop_button.setEnabled(True)
+
+    # disable export and import buttons
+    window.export_button.setEnabled(False)
+    window.open_button.setEnabled(False)
 
 
 # method: add packets from queue into table as they are captured
@@ -42,10 +55,14 @@ def stop_capture_clicked(window, start_button, stop_button):
 
     try:
         stop_live_capture()
-        QMessageBox.information(window, "Dropped packets", f"Number of dropped packets: {get_dropped_packet_count()}")
+        if(get_dropped_packet_count() > 0):
+            QMessageBox.information(window, "Dropped packets", f"Number of dropped packets: {get_dropped_packet_count()}")
     except Exception as e:
         QMessageBox.critical(window, "Error", f"Failed to stop live capture: {str(e)}")
         return
 
     start_button.setEnabled(True)
     stop_button.setEnabled(False)
+
+    window.export_button.setEnabled(True)
+    window.open_button.setEnabled(True)

@@ -85,13 +85,13 @@ class MainWindow(QMainWindow):
         layout = QHBoxLayout()
         layout.setContentsMargins(0, 0, 0, 0)
 
-        open_button = QPushButton("Open file...")
-        open_button.clicked.connect(lambda: open_capture(self))
-        layout.addWidget(open_button)
+        self.open_button = QPushButton("Open file...")
+        self.open_button.clicked.connect(lambda: open_capture(self))
+        layout.addWidget(self.open_button)
 
-        export_button = QPushButton("Export...")
-        export_button.clicked.connect(lambda: export_capture(self))
-        layout.addWidget(export_button)
+        self.export_button = QPushButton("Export...")
+        self.export_button.clicked.connect(lambda: export_capture(self))
+        layout.addWidget(self.export_button)
 
         widget = QWidget()
         widget.setLayout(layout)
