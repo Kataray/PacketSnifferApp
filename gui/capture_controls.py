@@ -10,7 +10,7 @@ def start_capture_clicked(window, start_button, stop_button):
 
     # if table is filled from last capture, ask user if they want to export first (table will be cleared)
     if window.packet_table.rowCount() > 0:
-        reply = QMessageBox.question(window, "Export packets?", "Do you want to export the captured packets before starting a new capture? (The table will be cleared)", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        reply = QMessageBox.question(window, "Export packets?", "Table will be cleared upon restart. Do you want to export the packets currently in the table?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         if reply == QMessageBox.StandardButton.Yes:
             # do not restart capture, close dialog box and let user export first
             return
