@@ -1,6 +1,7 @@
 from scapy.layers.inet import IP, TCP, UDP, ICMP
 from scapy.layers.l2 import Ether
 from scapy.packet import NoPayload
+from scapy.layers.inet6 import IPv6, _ICMPv6, _IPv6ExtHdr
 
 
 def packet_layers(record):
@@ -22,6 +23,27 @@ def packet_layers(record):
                 ("Destination IP", layer.dst),
                 ("Time to live", layer.ttl),
                 ("Protocol number", layer.proto),
+            ]
+        elif isinstance(layer, IPv6):
+            name = "IPv6"
+            fields = [
+                ("Source address", layer.src),
+                ("Destination address", layer.dst),
+                ("Traffic class", layer.tc),
+                ("Flow label", layer.fl),
+                ("Payload length", layer.plen),
+                ("Next header", layer.nh),
+                ("Hop limit", layer.hlim),
+            ]
+        elif isinstance(layer, _IPv6ExtHdr):
+            name = layer.name
+            fields = [("Next header", layer.nh)]
+        elif isinstance(layer, _ICMPv6):
+            name = "ICMPv6"
+            fields = [
+                ("Message", layer.name),
+                ("Type", layer.type),
+                ("Code", layer.code),
             ]
         elif isinstance(layer, TCP):
             name = "TCP"
