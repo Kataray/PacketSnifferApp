@@ -7,8 +7,17 @@ from analyzer.live_capture import PACKET_QUEUE, start_live_capture, stop_live_ca
 
 # method: begin live capture when button clicked on window
 def start_capture_clicked(window, start_button, stop_button):
-    # if start already clicked: button will be disabled, nothing will happen
 
+    # if table is filled from last capture, ask user if they want to export first (table will be cleared)
+    if window.packet_table.rowCount() > 0:
+        reply = QMessageBox.question(window, "Export packets?", "Do you want to export the captured packets before starting a new capture? (The table will be cleared)", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if reply == QMessageBox.StandardButton.Yes:
+            # do not restart capture, close dialog box and let user export first
+            return
+
+        # clear the table
+        window.packet_table.clear_table()
+            
     try:
         start_live_capture()
     except Exception as e:
