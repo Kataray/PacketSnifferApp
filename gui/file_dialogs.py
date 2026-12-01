@@ -7,6 +7,14 @@ from analyzer.pcap_files import CaptureFileError, export_csv, export_pcap, read_
 
 
 def open_capture(window):
+    """ Warn user that table will be cleared upon import """
+    warning = QMessageBox.warning(
+        window, "Clear table?", "Importing a capture will clear the current packets. Continue?",
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+    )
+    if warning == QMessageBox.StandardButton.No:
+        return
+
     """Read the entire capture successfully before replacing current packets."""
     path, _ = QFileDialog.getOpenFileName(
         window, "Open PCAP", "", "PCAP files (*.pcap);;All files (*)",

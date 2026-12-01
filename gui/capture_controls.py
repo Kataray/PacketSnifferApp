@@ -32,6 +32,10 @@ def start_capture_clicked(window, start_button, stop_button):
     start_button.setEnabled(False)
     stop_button.setEnabled(True)
 
+    # disable export and import buttons
+    window.export_button.setEnabled(False)
+    window.open_button.setEnabled(False)
+
 
 # method: add packets from queue into table as they are captured
 def add_queued_packets(window):
@@ -59,3 +63,6 @@ def stop_capture_clicked(window, start_button, stop_button):
 
     start_button.setEnabled(True)
     stop_button.setEnabled(False)
+
+    window.export_button.setEnabled(True)
+    window.open_button.setEnabled(True)
