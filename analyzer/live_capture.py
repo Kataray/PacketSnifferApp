@@ -66,6 +66,11 @@ def start_live_capture():
     # clear event to signal beginning of capture
     _stop_event.clear()
 
+    # clear dropped packet count
+    with _dropped_lock:
+        global _dropped_packets
+        _dropped_packets = 0
+
     _sniffer = AsyncSniffer(iface=get_wifi_interface(), prn=packet_callback, store=False)
     _sniffer.start()
 
