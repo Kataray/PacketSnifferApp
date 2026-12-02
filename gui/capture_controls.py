@@ -8,11 +8,11 @@ from analyzer.live_capture import PACKET_QUEUE, start_live_capture, stop_live_ca
 # method: begin live capture when button clicked on window
 def start_capture_clicked(window, start_button, stop_button):
 
-    # if table is filled from last capture, ask user if they want to export first (table will be cleared)
-    if window.packet_table.rowCount() > 0:
-        reply = QMessageBox.question(window, "Export packets?", "Table will be cleared upon restart. Do you want to export the packets currently in the table?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-        if reply == QMessageBox.StandardButton.Yes:
-            # do not restart capture, close dialog box and let user export first
+    # if table is filled from last capture, confirm before clearing it for the new capture
+    if len(window.packet_table.get_all_packet_records()) > 0:
+        reply = QMessageBox.question(window, "Start new capture?", "Start a new capture? This will clear the current packets from the table. Export them first if you want to keep them.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if reply == QMessageBox.StandardButton.No:
+            # do not restart capture, close dialog box so user can export first
             return
 
         # clear the table
@@ -59,10 +59,9 @@ def stop_capture_clicked(window, start_button, stop_button):
             QMessageBox.information(window, "Dropped packets", f"Number of dropped packets: {get_dropped_packet_count()}")
     except Exception as e:
         QMessageBox.critical(window, "Error", f"Failed to stop live capture: {str(e)}")
-        return
-
-    start_button.setEnabled(True)
-    stop_button.setEnabled(False)
-
-    window.export_button.setEnabled(True)
-    window.open_button.setEnabled(True)
+    finally:
+        # turn buttons back on in-case
+        start_button.setEnabled(True)
+        stop_button.setEnabled(False)
+        window.export_button.setEnabled(True)
+        window.open_button.setEnabled(True)
