@@ -6,6 +6,7 @@ import platform, os
 
 from scapy.all import AsyncSniffer, conf
 
+# variables
 PACKET_QUEUE = queue.Queue(maxsize=20000)
 
 _sniffer = None
@@ -14,13 +15,13 @@ _sniffer_lock = threading.Lock()
 _dropped_packets = 0
 _dropped_lock = threading.Lock()
 
-# method: callback for scapy sniffer, adds packet to queue
+# method: callback for scapy asyncsniffer, adds packet to queue
 def packet_callback(raw_packet):
     global _dropped_packets
     try:
         PACKET_QUEUE.put_nowait(raw_packet)
     except queue.Full:
-        with _dropped_lock:
+        with _dropped_lock: # manipulate variable with a lock for thread safety
             _dropped_packets += 1
 
 # method: get the wifi interface name based on the OS (3 main OSes: windows, linux, mac)
@@ -65,7 +66,7 @@ def start_live_capture():
         if _sniffer is not None:
             return _sniffer
 
-        # clear dropped packet count
+        # clear dropped packet count [avoiding race condition]
         with _dropped_lock:
             global _dropped_packets
             _dropped_packets = 0
@@ -77,6 +78,7 @@ def start_live_capture():
             except queue.Empty:
                 break
 
+        # create and start sniffer
         _sniffer = AsyncSniffer(iface=get_wifi_interface(), prn=packet_callback, store=False)
         _sniffer.start()
 
@@ -92,6 +94,8 @@ def stop_live_capture():
                 _sniffer.stop()
             _sniffer = None 
 
+        if _sniffer is not None:
+            raise Exception("Failed to stop live capture")
     return
 
 # method: get the number of packets dropped during live capture
