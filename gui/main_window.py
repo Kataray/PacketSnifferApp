@@ -24,7 +24,6 @@ class MainWindow(QMainWindow):
         self.packet_table_view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.packet_table_view.horizontalHeader().setStretchLastSection(True)
 
-        # i created some temp stand ins but @yas @lara @kulsum @kavish replace when doing please
         self.capture_controls = self.make_capture_controls()  
         self.file_buttons = self.make_file_buttons()           
         self.filter_bar = self.make_filter_bar()               
@@ -55,8 +54,6 @@ class MainWindow(QMainWindow):
         self.packet_table.rowsInserted.connect(self.update_status_bar)
         self.packet_table.modelReset.connect(self.update_status_bar)
         self.update_status_bar()
-
-    # NOTE : the parts down here need to be REPLACED/WORKED ON by whoever is assigned that part, these are placeholders cuz I wanted to test the UI
 
     # kulsum: Wi-Fi label start and stop buttons
     def make_capture_controls(self):
@@ -119,8 +116,6 @@ class MainWindow(QMainWindow):
         self.packet_table.modelReset.connect(pane.clear)
         return pane
           
-
-    # this needs to be replaced @lara when you do the detail pane
     def on_row_selected(self, current_index, previous_index):
         selection = self.packet_table_view.selectionModel()
         current = selection.currentIndex()
