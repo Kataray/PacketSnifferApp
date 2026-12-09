@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton
 from scapy.all import Ether, IP, UDP, Raw, PcapWriter
 
 from analyzer.packet_record import packet_to_record
-from analyzer.pcap_files import CSV_FIELDS, CaptureFileError, export_csv, export_pcap, read_pcap
+from analyzer.pcap_files import CSV_FIELDS, CaptureFileError, export_csv, export_pcap, export_pcapng, read_capture, read_pcap
 from gui import file_dialogs
 from gui.main_window import MainWindow
 
@@ -31,7 +31,7 @@ class FileTests(unittest.TestCase):
 
     def test_samples_and_missing_fields(self):
         self.assertEqual([record.protocol for record in self.records],
-                         ["TCP", "TCP", "UDP", "ICMP", "Other"])
+        ["TCP", "TCP", "UDP", "ICMP", "Other"])
         self.assertEqual(self.records[3].src_port, "-")
         self.assertEqual(self.records[4].src_ip, "-")
         for name, count in [("tcp", 2), ("udp", 1), ("icmp", 1), ("arp", 1)]:
@@ -108,8 +108,14 @@ class FileTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b"keep me")
         self.assertEqual(list(self.folder.iterdir()), [path])
 
+        with patch("analyzer.pcap_files.PcapNgWriter", side_effect=OSError("disk full")):
+            with self.assertRaises(CaptureFileError):
+                export_pcapng(path, self.records)
+        self.assertEqual(path.read_bytes(), b"keep me")
+        self.assertEqual(list(self.folder.iterdir()), [path])
+
     def test_invalid_destination_and_permission_error(self):
-        for exporter in [export_pcap, export_csv]:
+        for exporter in [export_pcap, export_pcapng, export_csv]:
             with self.subTest(exporter=exporter.__name__):
                 with self.assertRaises(CaptureFileError):
                     exporter(self.folder / "missing" / "out", self.records)
@@ -123,6 +129,93 @@ class FileTests(unittest.TestCase):
         with self.assertRaises(CaptureFileError):
             export_pcap(self.folder / "mixed-links.pcap", [self.records[0], raw_ip_record])
         self.assertFalse((self.folder / "mixed-links.pcap").exists())
+        
+    def test_pcapng_roundtrip(self):
+        destination = self.folder / "export.pcapng"
+        
+        export_pcapng(destination, self.records)
+        restored = read_capture(destination)
+        
+        self.assertEqual(len(restored), len(self.packets))
+
+        for before, after in zip(self.packets, restored):
+            self.assertEqual(bytes(before), bytes(after))
+
+            self.assertAlmostEqual(
+                float(before.time),
+                float(after.time),
+                delta=0.000001
+            )
+
+
+    def test_pcapng_magic_number(self):
+        destination = self.folder / "export.pcapng"
+
+        export_pcapng(destination, self.records)
+
+        self.assertEqual(
+            destination.read_bytes()[:4],
+            b"\x0a\x0d\x0d\x0a"
+        )
+
+
+    def test_truncated_pcapng(self):
+        destination = self.folder / "export.pcapng"
+        export_pcapng(destination, self.records)
+
+        data = destination.read_bytes()
+        destination.write_bytes(data[:-1])
+
+        with self.assertRaises(CaptureFileError):
+            read_capture(destination)
+
+
+    def test_empty_pcapng(self):
+        destination = self.folder / "empty.pcapng"
+
+        export_pcapng(destination, [])
+
+        self.assertEqual(read_capture(destination), [])
+
+
+    def test_pcap_to_pcapng(self):
+        packets = read_capture(ROOT / "samples/mixed.pcap")
+        records = [packet_to_record(p) for p in packets]
+
+        destination = self.folder / "converted.pcapng"
+        export_pcapng(destination, records)
+
+        restored = read_capture(destination)
+
+        self.assertEqual(len(restored), len(packets))
+
+        for before, after in zip(packets, restored):
+            self.assertEqual(bytes(before), bytes(after))
+
+    def test_mixed_link_types_pcapng_rejected(self):
+        raw_ip = packet_to_record(IP(src="192.0.2.1", dst="198.51.100.2") / UDP())
+        path = self.folder / "mixed-links.pcapng"
+        with self.assertRaises(CaptureFileError):
+            export_pcapng(path, [self.records[0], raw_ip])
+        self.assertFalse(path.exists())
+
+    def test_invalid_pcapng_interface(self):
+        path = self.folder / "bad-interface.pcapng"
+        export_pcapng(path, self.records)
+        data = bytearray(path.read_bytes())
+        order = "<" if data[8:12] == b"\x4d\x3c\x2b\x1a" else ">"
+        offset = 0
+        while offset < len(data):
+            kind, length = struct.unpack_from(order + "II", data, offset)
+            if kind == 6:
+                struct.pack_into(order + "I", data, offset + 8, 999999)
+                break
+            offset += length
+        else:
+            self.fail("No enhanced packet block found")
+        path.write_bytes(data)
+        with self.assertRaises(CaptureFileError):
+            read_capture(path)
 
 
 class DialogTests(unittest.TestCase):
@@ -143,6 +236,10 @@ class DialogTests(unittest.TestCase):
         for name in ["critical", "information", "question"]:
             mock = self.enterContext(patch.object(file_dialogs.QMessageBox, name))
             self.messages[name] = mock
+        self.messages["warning"] = self.enterContext(
+            patch.object(file_dialogs.QMessageBox, "warning",
+                         return_value=QMessageBox.StandardButton.Yes)
+        )
 
     def open_file(self, path):
         with patch.object(file_dialogs.QFileDialog, "getOpenFileName", return_value=(str(path), "")):
@@ -159,6 +256,26 @@ class DialogTests(unittest.TestCase):
         self.open_file(ROOT / "samples/tcp.pcap")
         self.assertEqual(self.window.packet_table.rowCount(), 2)
         self.assertIn("2 of 2", self.window.statusBar().currentMessage())
+
+    def test_open_pcapng_replaces_table(self):
+        path = self.folder / "capture.pcapng"
+        export_pcapng(path, [packet_to_record(p) for p in self.packets[:2]])
+        self.open_file(path)
+        self.assertEqual(self.window.packet_table.rowCount(), 2)
+        self.messages["critical"].assert_not_called()
+
+    def test_failed_pcapng_open_keeps_table(self):
+        path = self.folder / "bad.pcapng"
+        export_pcapng(path, [packet_to_record(p) for p in self.packets])
+        path.write_bytes(path.read_bytes()[:-1])
+        self.open_file(path)
+        self.assertEqual(self.window.packet_table.rowCount(), 5)
+        self.messages["critical"].assert_called_once()
+
+    def test_decline_clear_keeps_table(self):
+        self.messages["warning"].return_value = QMessageBox.StandardButton.No
+        self.open_file(ROOT / "samples/tcp.pcap")
+        self.assertEqual(self.window.packet_table.rowCount(), 5)
 
     def test_failed_open_keeps_table(self):
         path = self.folder / "bad.pcap"
@@ -181,16 +298,13 @@ class DialogTests(unittest.TestCase):
 
     def test_all_and_visible_exports(self):
         table = self.window.packet_table
-        # Simulate the filter contract while master still has a matcher stub.
-        with patch("analyzer.packet_table.packet_matches",
-                   side_effect=lambda record, criteria: record.protocol == "TCP"):
-            table.apply_filter({"protocol": "TCP"})
+        table.apply_filter({"protocol": "TCP"})
         for scope, count in [("All packets", 5), ("Visible packets (current filter)", 2)]:
-            for file_format, suffix in [("PCAP", ".pcap"), ("CSV", ".csv")]:
+            for file_format, suffix in [("PCAP", ".pcap"), ("PCAPNG", ".pcapng"), ("CSV", ".csv")]:
                 with self.subTest(scope=scope, file_format=file_format):
                     path = self.folder / f"out-{count}{suffix}"
                     self.export_file(scope, file_format, path)
-                    if file_format == "PCAP":
+                    if file_format in ("PCAP", "PCAPNG"):
                         self.assertEqual(len(read_pcap(path)), count)
                     else:
                         with path.open(newline="") as stream:
@@ -215,6 +329,12 @@ class DialogTests(unittest.TestCase):
         self.messages["question"].return_value = QMessageBox.StandardButton.Yes
         self.export_file("All packets", "CSV", self.folder / "out")
         self.assertTrue(path.read_text().startswith("timestamp,"))
+
+    def test_conflicting_extension_is_replaced(self):
+        path = self.folder / "out.pcap"
+        self.export_file("All packets", "PCAPNG", path)
+        self.assertEqual(len(read_capture(path.with_suffix(".pcapng"))), 5)
+        self.assertFalse(path.exists())
 
     def test_empty_selection(self):
         self.window.packet_table.clear_table()
