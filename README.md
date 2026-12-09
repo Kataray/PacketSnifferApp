@@ -12,9 +12,11 @@ Programming Language: Python
 
 ## Setup & Installation
 
-### Prerequisites
+### Prerequisites/Instructions
 Python 3.10+
+<br>
 Windows: Npcap + Run terminal/IDE as administrator
+<br>
 Mac/Linux: Prepend "sudo" to commands
 
 ### 1. Clone the repository
