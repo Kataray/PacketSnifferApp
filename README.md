@@ -58,7 +58,7 @@ Packets will begin appearing on the screen
 Click "Stop" to end live capture session
 <br>
  
-### Option 2: Open a .pcap file
+### Option 2: Open a .pcap/.pcapng file
 Click "Open File..."
 Select a PCAP or PCAPNG file to open in the main window
 <br>
