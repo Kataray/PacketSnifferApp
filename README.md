@@ -27,6 +27,7 @@ cd PacketSnifferApp
 ```
 
 ### 2. Create a virtual environment (optional but recommended)
+Active environment each time terminal/IDE is reopened.
 
 ```bash
 python -m venv venv
