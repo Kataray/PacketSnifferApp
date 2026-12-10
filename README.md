@@ -43,7 +43,7 @@ pip install -r requirements.txt
 ### 4. Run the application
 
 ```bash
-sudo python main.py # Linux/Mac
+sudo venv/bin/python main.py # Linux/Mac
 python main.py # Windows
 ```
 
